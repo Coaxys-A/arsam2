@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useEffect } from 'react'
+import { useMemo, useEffect, useRef } from 'react'
 import { Canvas, ThreeEvent, useFrame, useThree } from '@react-three/fiber'
 import { shaderMaterial, useTrailTexture } from '@react-three/drei'
 import { useTheme } from '../theme-provider'
@@ -16,7 +16,9 @@ const DotMaterial = shaderMaterial(
     render: 0,
     rotation: 0,
     gridSize: 50,
-    dotOpacity: 0.05
+    dotOpacity: 0.05,
+    shakeIntensity: 0,
+    shakeCenter: new THREE.Vector2(0.5, 0.5)
   },
   /* glsl */ `
     void main() {
@@ -30,6 +32,8 @@ const DotMaterial = shaderMaterial(
     uniform vec3 dotColor;
     uniform vec3 bgColor;
     uniform sampler2D mouseTrail;
+    uniform float shakeIntensity;
+    uniform vec2 shakeCenter;
     uniform float rotation;
     uniform float gridSize;
     uniform float dotOpacity;
@@ -75,20 +79,24 @@ const DotMaterial = shaderMaterial(
 
       // Mouse trail effect
       float mouseInfluence = texture2D(mouseTrail, gridUvCenterInScreenCoords).r;
-      
+
       float scaleInfluence = max(mouseInfluence * 0.5, circleAnimatedMask * 0.3);
 
       // Create dots with animated scale, influenced by mouse
       float dotSize = min(pow(circleMaskCenter, 2.0) * 0.3, 0.3);
 
-      float sdfDot = sdfCircle(gridUv, dotSize * (1.0 + scaleInfluence * 0.5));
+      float distanceToShake = distance(uv, shakeCenter);
+      float shakePulse = shakeIntensity * exp(-8.0 * distanceToShake);
+
+      float sdfDot = sdfCircle(gridUv, dotSize * (1.0 + scaleInfluence * 0.5 + shakePulse * 2.0));
 
       float smoothDot = smoothstep(0.05, 0.0, sdfDot);
 
       float opacityInfluence = max(mouseInfluence * 50.0, circleAnimatedMask * 0.5);
+      float shakeOpacityBoost = pow(shakePulse, 1.5) * 4.0;
 
       // Mix background color with dot color, using animated opacity to increase visibility
-      vec3 composition = mix(bgColor, dotColor, smoothDot * combinedMask * dotOpacity * (1.0 + opacityInfluence));
+      vec3 composition = mix(bgColor, dotColor, smoothDot * combinedMask * dotOpacity * (1.0 + opacityInfluence + shakeOpacityBoost));
 
       gl_FragColor = vec4(composition, 1.0);
 
@@ -102,9 +110,20 @@ function Scene() {
   const size = useThree((s) => s.size)
   const viewport = useThree((s) => s.viewport)
   const { theme } = useTheme()
-  
+
   const rotation = 0
   const gridSize = 100
+
+  const pointerState = useRef({
+    x: 0.5,
+    y: 0.5,
+    time: performance.now(),
+    dx: 0,
+    dy: 0
+  })
+
+  const shakeIntensityRef = useRef(0)
+  const shakeCenterRef = useRef(new THREE.Vector2(0.5, 0.5))
 
   const getThemeColors = () => {
     switch (theme) {
@@ -133,7 +152,7 @@ function Scene() {
 
   const [trail, onMove] = useTrailTexture({
     size: 512,
-    radius: 0.1,
+    radius: 0.12,
     maxAge: 400,
     interpolate: 1,
     ease: function easeInOutCirc(x) {
@@ -149,14 +168,34 @@ function Scene() {
     dotMaterial.uniforms.dotColor.value.setHex(parseInt(themeColors.dotColor.replace('#', ''), 16))
     dotMaterial.uniforms.bgColor.value.setHex(parseInt(themeColors.bgColor.replace('#', ''), 16))
     dotMaterial.uniforms.dotOpacity.value = themeColors.dotOpacity
+    dotMaterial.uniforms.shakeCenter.value.copy(shakeCenterRef.current)
+    dotMaterial.uniforms.shakeIntensity.value = shakeIntensityRef.current
   }, [theme, dotMaterial, themeColors])
 
   useFrame((state) => {
     dotMaterial.uniforms.time.value = state.clock.elapsedTime
+    shakeIntensityRef.current = Math.max(0, shakeIntensityRef.current - state.clock.getDelta() * 0.8)
+    dotMaterial.uniforms.shakeIntensity.value = shakeIntensityRef.current
+    dotMaterial.uniforms.shakeCenter.value.copy(shakeCenterRef.current)
   })
 
   const handlePointerMove = (e: ThreeEvent<PointerEvent>) => {
     onMove(e)
+
+    if (!e.uv) return
+
+    const now = performance.now()
+    const dt = Math.max(1, now - pointerState.current.time)
+    const dx = e.uv.x - pointerState.current.x
+    const dy = e.uv.y - pointerState.current.y
+    const velocity = Math.hypot(dx, dy) / dt
+    const directionChange = pointerState.current.dx * dx + pointerState.current.dy * dy < 0
+
+    const boost = velocity * (directionChange ? 1400 : 900)
+    shakeIntensityRef.current = Math.min(1, shakeIntensityRef.current + boost)
+
+    pointerState.current = { x: e.uv.x, y: e.uv.y, time: now, dx, dy }
+    shakeCenterRef.current.set(e.uv.x, e.uv.y)
   }
 
   const scale = Math.max(viewport.width, viewport.height) / 2
