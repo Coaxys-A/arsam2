@@ -1,26 +1,18 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ThemeProvider } from './components/theme-provider';
 import { ThemeToggle } from './components/ui/theme-toggle';
 import { Sidebar, SidebarBody, SidebarLink } from './components/ui/sidebar';
-import { 
-  LayoutDashboard, 
-  UserCog, 
-  Settings, 
-  LogOut, 
-  Mail, 
-  Linkedin, 
-  Github, 
-  Twitter, 
-  CheckCircle2, 
-  Send, 
-  Code2, 
-  Briefcase, 
-  Award, 
+import {
+  LayoutDashboard,
+  Mail,
+  Send,
+  Code2,
+  Briefcase,
   Cpu,
-  Box, 
-  Lock, 
-  Search, 
-  Sparkles 
+  Box,
+  Lock,
+  Search,
+  Sparkles
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { cn } from './lib/utils';
@@ -37,7 +29,7 @@ import AnimatedTextCycle from './components/ui/animated-text-cycle';
 
 // --- Sub-components for Sections ---
 
-const HeroSection = () => {
+const HeroSection = React.memo(function HeroSection() {
   return (
     <section id="home" className="relative min-h-screen flex flex-col items-center justify-center overflow-hidden">
       <div className="absolute inset-0 z-0">
@@ -47,7 +39,7 @@ const HeroSection = () => {
         <AnimatedHero />
         <div className="mt-8 flex justify-center">
              <h2 className="text-2xl md:text-3xl font-light text-center text-muted-foreground max-w-4xl px-4">
-                I am a <AnimatedTextCycle 
+                I am a <AnimatedTextCycle
                     words={[
                         "Full Stack Developer",
                         "UI/UX Designer",
@@ -56,16 +48,16 @@ const HeroSection = () => {
                         "React Expert"
                     ]}
                     interval={3000}
-                    className="text-primary font-semibold" 
+                    className="text-primary font-semibold"
                 /> based in San Francisco.
             </h2>
         </div>
       </div>
     </section>
   );
-};
+});
 
-const ProjectsSection = () => {
+const ProjectsSection = React.memo(function ProjectsSection() {
   return (
     <section id="projects" className="py-20 bg-background relative z-10">
       <div className="container mx-auto px-4">
@@ -92,7 +84,7 @@ const ProjectsSection = () => {
       </div>
     </section>
   );
-};
+});
 
 interface GridItemProps {
   area: string;
@@ -101,7 +93,7 @@ interface GridItemProps {
   description: React.ReactNode;
 }
 
-const GridItem = ({ area, icon, title, description }: GridItemProps) => {
+const GridItem = React.memo(({ area, icon, title, description }: GridItemProps) => {
   return (
     <li className={cn("min-h-[14rem] list-none", area)}>
       <div className="relative h-full rounded-[1.25rem] border-[0.75px] border-border p-2 md:rounded-[1.5rem] md:p-3">
@@ -131,9 +123,9 @@ const GridItem = ({ area, icon, title, description }: GridItemProps) => {
       </div>
     </li>
   );
-};
+});
 
-const SkillsSection = () => {
+const SkillsSection = React.memo(function SkillsSection() {
     return (
         <section id="skills" className="py-20 bg-neutral-50 dark:bg-neutral-900">
             <div className="container mx-auto px-4 max-w-6xl">
@@ -173,9 +165,9 @@ const SkillsSection = () => {
             </div>
         </section>
     )
-}
+});
 
-const AwardsSection = () => {
+const AwardsSection = React.memo(function AwardsSection() {
     return (
         <section className="py-20 bg-background">
              <div className="container mx-auto px-4">
@@ -186,66 +178,41 @@ const AwardsSection = () => {
                         title="WINNER"
                         subtitle="Best Developer Portfolio"
                         recipient="Arsam Sabbagh"
-                        date="2024" 
-                        level="gold" 
+                        date="2024"
+                        level="gold"
                     />
                      <Awards
                         variant="badge"
                         title="CERTIFIED"
                         subtitle="Full Stack Master"
                         recipient="Arsam Sabbagh"
-                        date="2023" 
-                        level="platinum" 
+                        date="2023"
+                        level="platinum"
                     />
                  </div>
              </div>
         </section>
     )
-}
+});
 
-const ContactSection = () => {
+const ContactSection = React.memo(function ContactSection() {
     const [formData, setFormData] = useState({
         name: '',
         email: '',
         message: ''
       });
-      const [errors, setErrors] = useState<any>({});
-      const [isSubmitted, setIsSubmitted] = useState(false);
-    
-      const validateForm = (): boolean => {
-        const newErrors: any = {};
-        let isValid = true;
-    
-        if (!formData.name.trim()) {
-          newErrors.name = 'Name is required';
-          isValid = false;
-        }
-    
-        if (!formData.email.trim()) {
-          newErrors.email = 'Email is required';
-          isValid = false;
-        } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
-          newErrors.email = 'Valid email required';
-          isValid = false;
-        }
-    
-        if (!formData.message.trim()) {
-          newErrors.message = 'Message is required';
-          isValid = false;
-        }
-    
-        setErrors(newErrors);
-        return isValid;
-      };
-    
-      const handleSubmit = (e: React.FormEvent) => {
+
+      const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        if (validateForm()) {
-          setIsSubmitted(true);
-          setErrors({});
-          setFormData({ name: '', email: '', message: '' });
-          setTimeout(() => setIsSubmitted(false), 3000);
-        }
+
+        const subject = formData.name ? `Portfolio inquiry from ${formData.name}` : 'Portfolio inquiry';
+        const body = `Name: ${formData.name}\nEmail: ${formData.email}\n\n${formData.message}`;
+        const params = new URLSearchParams({
+          subject,
+          body
+        });
+
+        window.location.href = `mailto:arsam12sb@gmail.com?${params.toString()}`;
       };
 
     return (
@@ -263,15 +230,14 @@ const ContactSection = () => {
                         </div>
                     </div>
                     <div className="bg-background p-8 rounded-2xl border shadow-lg">
-                        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+                        <form onSubmit={handleSubmit} className="space-y-4">
                             <div>
                               <Input
                                 placeholder="Name"
                                 value={formData.name}
                                 onChange={(e) => setFormData({...formData, name: e.target.value})}
-                                className={cn(errors.name && "border-red-500")}
+                                required
                               />
-                               {errors.name && <p className="text-xs text-red-500 mt-1">{errors.name}</p>}
                             </div>
                             <div>
                               <Input
@@ -279,29 +245,23 @@ const ContactSection = () => {
                                 placeholder="Email"
                                 value={formData.email}
                                 onChange={(e) => setFormData({...formData, email: e.target.value})}
-                                className={cn(errors.name && "border-red-500")}
+                                required
                               />
-                               {errors.email && <p className="text-xs text-red-500 mt-1">{errors.email}</p>}
                             </div>
                             <div>
                               <Textarea
                                 placeholder="Tell me about your project..."
                                 value={formData.message}
                                 onChange={(e) => setFormData({...formData, message: e.target.value})}
-                                className={cn("min-h-[120px]", errors.name && "border-red-500")}
+                                className="min-h-[120px]"
+                                required
                               />
-                               {errors.message && <p className="text-xs text-red-500 mt-1">{errors.message}</p>}
                             </div>
-                            <button 
+                            <button
                                 type="submit"
                                 className="w-full bg-primary text-primary-foreground h-10 rounded-md font-medium hover:bg-primary/90 transition-colors flex items-center justify-center gap-2"
-                                disabled={isSubmitted}
                             >
-                                {isSubmitted ? (
-                                    <>Sent <CheckCircle2 className="w-4 h-4" /></>
-                                ) : (
-                                    <>Send Message <Send className="w-4 h-4" /></>
-                                )}
+                                <>Send Message <Send className="w-4 h-4" /></>
                             </button>
                         </form>
                     </div>
@@ -309,12 +269,12 @@ const ContactSection = () => {
             </div>
         </section>
     )
-}
+});
 
 
 // --- Main Layout ---
 
-const Logo = () => {
+const Logo = React.memo(function Logo() {
   return (
     <div className="font-normal flex space-x-2 items-center text-sm text-black py-1 relative z-20">
       <div className="h-5 w-6 bg-black dark:bg-white rounded-br-lg rounded-tr-sm rounded-tl-lg rounded-bl-sm flex-shrink-0" />
@@ -327,20 +287,20 @@ const Logo = () => {
       </motion.span>
     </div>
   );
-};
+});
 
-const LogoIcon = () => {
+const LogoIcon = React.memo(function LogoIcon() {
   return (
     <div className="font-normal flex space-x-2 items-center text-sm text-black py-1 relative z-20">
       <div className="h-5 w-6 bg-black dark:bg-white rounded-br-lg rounded-tr-sm rounded-tl-lg rounded-bl-sm flex-shrink-0" />
     </div>
   );
-};
+});
 
 export default function App() {
   const [open, setOpen] = useState(false);
-  
-  const links = [
+
+  const links = useMemo(() => [
     {
       label: "Home",
       href: "#home",
@@ -369,7 +329,7 @@ export default function App() {
         <Mail className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />
       ),
     },
-  ];
+  ], []);
 
   return (
     <ThemeProvider defaultTheme="dark" storageKey="arsam-portfolio-theme">
@@ -394,7 +354,7 @@ export default function App() {
             </div>
           </SidebarBody>
         </Sidebar>
-        
+
         {/* Main Content Area */}
         <main className="flex-1 overflow-y-auto bg-background text-foreground relative">
            <HeroSection />
